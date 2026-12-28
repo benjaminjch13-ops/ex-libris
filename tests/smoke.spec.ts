@@ -1,5 +1,15 @@
 import { test, expect, type Page } from '@playwright/test'
 
+/** The carousel turns its books in 3D, so the cover is clicked where it really is on screen. */
+async function openCover(page: Page) {
+  const cover = page.locator('.tape[tabindex="0"] .shelf-book')
+  await cover.waitFor()
+  await cover.evaluate((e) => e.closest('.carousel')?.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(500)
+  const [x, y] = await cover.evaluate((e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })
+  await page.mouse.click(x, y)
+}
+
 /** The catalogues answer from here, never from the network. */
 async function mockCatalogs(page: Page) {
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort())
@@ -38,10 +48,8 @@ test('añadir un libro de papel a mano, prestarlo y devolverlo', async ({ page }
   await page.fill('#bf-title', 'Rayuela')
   await page.fill('#bf-author', 'Julio Cortázar')
   await page.locator('button[type=submit]').click()
-  const book = page.locator('.shelf-book').first()
-  await expect(book).toBeVisible()
-
-  await book.click()
+  await expect(page.locator('.shelf-book').first()).toBeVisible()
+  await openCover(page)
   await page.getByRole('button', { name: 'Prestar', exact: true }).click()
   await page.fill('#ln-to', 'Ana')
   await page.getByRole('button', { name: 'Prestar', exact: true }).last().click()
@@ -99,7 +107,7 @@ test('PDF escaneado: recorta márgenes, separa hojas dobles y se puede ampliar',
   await expect(page.locator('#bf-title')).not.toHaveValue('')
   await page.fill('#bf-title', 'Escaneado'); await page.fill('#bf-author', 'Anónimo')
   await page.locator('button[type=submit]').click()
-  await page.locator('.shelf-book').first().click()
+  await openCover(page)
   await page.locator('.preview .btn-gold').first().click()
   // 2 scanned sheets, the second one a two-page spread → 3 pages
   await expect(page.locator('.reader-bar .ttl span')).toHaveText('PDF · 3 páginas', { timeout: 15000 })
@@ -112,5 +120,41 @@ test('PDF escaneado: recorta márgenes, separa hojas dobles y se puede ampliar',
   await expect(page.locator('.pz-page')).toHaveText('Página 2 de 3')
   await page.getByRole('button', { name: 'Cerrar la vista ampliada' }).click()
   await expect(page.locator('.pdf-zoom')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('el carrusel de lomos: flechas, títulos que se deslizan y ficha que nace de la portada', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/')
+  for (const t of ['Alfa', 'Beta', 'Gamma']) {
+    await page.getByRole('button', { name: 'Añadir libro' }).first().click()
+    await page.getByRole('radio', { name: 'Libro de papel' }).click()
+    await page.fill('#bf-title', t); await page.fill('#bf-author', 'Autora')
+    await page.locator('button[type=submit]').click()
+    await expect(page.locator('.modal')).toHaveCount(0)
+  }
+  await expect(page.locator('.tape')).toHaveCount(3)
+  const title = page.locator('.car-cap .t > span').last()
+  const first = await title.textContent()
+  await page.getByRole('button', { name: 'Libro siguiente' }).click()
+  await expect(title).not.toHaveText(first ?? '')
+  await expect(page.locator('.car-count')).toHaveText('02 / 03')
+  // keyboard on the focused book
+  await page.locator('.tape[tabindex="0"]').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.car-count')).toHaveText('03 / 03')
+  // the cover opens the preview sheet, Escape folds it back
+  const shown = await page.locator('.car-cap .t > span').last().textContent()
+  await openCover(page)
+  await expect(page.locator('.stage.from-cover')).toBeVisible()
+  await expect(page.locator('.preview h2')).toHaveText(shown ?? '')
+  await expect(page.locator('.preview.shown')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.stage')).toHaveCount(0)
+  // status tabs filter the row
+  await page.getByRole('tab', { name: /Terminados/ }).click()
+  await expect(page.getByText('Ningún libro coincide')).toBeVisible()
+  await page.getByRole('tab', { name: /Todos/ }).click()
+  await expect(page.locator('.tape')).toHaveCount(3)
   expect(errors).toEqual([])
 })

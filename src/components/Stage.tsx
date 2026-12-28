@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import type { Book, Status } from '../types'
 import { STATUS_LABEL } from '../types'
@@ -69,13 +69,19 @@ export function Stage({ book, origin, initial, onRead, onClosed, onEdit, onRevie
   const [shelfMenu, setShelfMenu] = useState(false)
   const manual = isManual(book)
   const tbrPos = tbr.indexOf(book.id)
-  const { lite } = useLiteMotion()
+  const { lite, reduce } = useLiteMotion()
   const g = useGeometry()
   const [phase, setPhase] = useState<StagePhase>(initial === 'enter' ? 'enter' : 'return')
   const fromStartRef = useRef(false)
   const [descOpen, setDescOpen] = useState(false)
   const primary = useRef<HTMLButtonElement>(null)
 
+  // from the carousel: the page grows out of the cover and the cover appears like ink
+  const sheet = origin.pose === 'sheet' && !reduce
+  const { coverUrl } = useLibrary()
+  const inkUrl = sheet && initial === 'enter' ? coverUrl(book) : undefined
+  const [ink, setInk] = useState(!!inkUrl)
+  const [bookIn, setBookIn] = useState(!(sheet && initial === 'enter'))
   const dims = useMemo(() => ({ ...bookDims(book, g.H), w: g.W, h: g.H }), [book, g.H, g.W])
 
   // Animated values
@@ -110,7 +116,14 @@ export function Stage({ book, origin, initial, onRead, onClosed, onEdit, onRevie
     }
     if (initial === 'enter') {
       const o = fromOrigin(origin.rect, origin.pose)
-      if (lite) {
+      if (sheet) {
+        backdrop.set(1)
+        growSheet(origin.rect)
+        // the generated covers have no picture to spread: the book simply settles in
+        if (!inkUrl) setTimeout(() => setBookIn(true), 480)
+        else setTimeout(() => { setBookIn(true); setTimeout(() => setInk(false), 450) }, 2100)
+        setTimeout(() => setPhase('preview'), 560)
+      } else if (lite) {
         scale.set(0.92); backdrop.set(0)
         run(scale, 1, { duration: 0.35 }); run(backdrop, 1, { duration: 0.3 })
         setTimeout(() => setPhase('preview'), 120)
@@ -179,7 +192,30 @@ export function Stage({ book, origin, initial, onRead, onClosed, onEdit, onRevie
     else { setPull(0, true); animate(backdrop, 1, { duration: 0.25 }) }
   }
 
+  /** The sheet (the whole stage) unfolds from a rectangle on screen, straightening as it grows. */
+  function growSheet(r: DOMRect, back = false) {
+    const el = stageEl.current
+    if (!el || typeof el.animate !== 'function') return Promise.resolve()
+    const vw = window.innerWidth, vh = window.innerHeight
+    const small = `inset(${r.top}px ${vw - r.right}px ${vh - r.bottom}px ${r.left}px round 3px)`
+    const full = 'inset(0px 0px 0px 0px round 0px)'
+    el.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`
+    const a = el.animate(
+      back ? [{ clipPath: full, transform: 'rotate(0deg)' }, { clipPath: small, transform: 'rotate(-4.5deg)' }] : [{ clipPath: small, transform: 'rotate(-4.5deg)' }, { clipPath: full, transform: 'rotate(0deg)' }],
+      { duration: back ? 850 : 1050, easing: 'cubic-bezier(.76,0,.18,1)', fill: 'both' },
+    )
+    return a.finished.then(() => undefined, () => undefined)
+  }
+
   function flyHome() {
+    // back into the carousel: the sheet folds into the cover it came from
+    const cover = Array.from(document.querySelectorAll<HTMLElement>(`[data-pose="sheet"][data-book-id="${CSS.escape(book.id)}"]`))
+      .map((el) => el.getBoundingClientRect()).find((r) => r.width > 20 && r.bottom > 0 && r.top < g.vh)
+    if (cover && !reduce) {
+      setPhase('leaving')
+      growSheet(cover, true).then(onClosed)
+      return
+    }
     setPhase('leaving')
     // The same book can appear on the desk and on a shelf; fly to whichever copy is on screen.
     const candidates = Array.from(document.querySelectorAll<HTMLElement>(`[data-book-id="${CSS.escape(book.id)}"]`)).map((el) => {
@@ -242,12 +278,13 @@ export function Stage({ book, origin, initial, onRead, onClosed, onEdit, onRevie
     : { left: 0, right: 0, top: g.cy + g.H / 2 + 34, paddingBottom: 'calc(40px + env(safe-area-inset-bottom, 0px))', margin: '0 auto' }
 
   return (
-    <div ref={stageEl} className="stage" role="dialog" aria-modal="true" aria-label={`Vista previa de ${book.title}`} style={{ overflowY: g.wide ? 'hidden' : 'auto' }} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+    <div ref={stageEl} className={`stage${sheet || origin.pose === 'sheet' ? ' from-cover' : ''}`} role="dialog" aria-modal="true" aria-label={`Vista previa de ${book.title}`} style={{ overflowY: g.wide ? 'hidden' : 'auto' }} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
       {!g.wide && phase === 'preview' && <span className="stage-grab" aria-hidden />}
       <motion.div className="stage-backdrop" style={{ opacity: backdrop, minHeight: g.wide ? undefined : '100%' }} onClick={() => phase === 'preview' && flyHome()} />
 
       <div className="stage-book" style={{ left: g.cx - g.W / 2, top: g.cy - g.H / 2, width: g.W, height: g.H }}>
-        <motion.div style={{ x, y, scale, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', width: g.W, height: g.H, transformOrigin: '50% 50%' }}>
+        {ink && inkUrl && <InkCover url={inkUrl} w={g.W} h={g.H} />}
+        <motion.div className={bookIn ? 'book-in' : 'book-wait'} style={{ x, y, scale, rotateY: rotY, rotateX: rotX, transformStyle: 'preserve-3d', width: g.W, height: g.H, transformOrigin: '50% 50%' }}>
           <motion.div style={{ '--open': openVar, transformStyle: 'preserve-3d' } as never}>
             <Book3D book={book} dims={dims} innerPage={<TitlePage book={book} />} />
           </motion.div>
@@ -257,10 +294,10 @@ export function Stage({ book, origin, initial, onRead, onClosed, onEdit, onRevie
 
       {(phase === 'preview' || phase === 'enter') && (
         <motion.div
-          className={`preview${showPreview ? ' shown' : ''}`}
+          className={`preview${showPreview ? ' shown' : ''}${sheet ? ' lines-in' : ''}`}
           style={previewStyle}
-          initial={{ opacity: 0, x: g.wide ? 24 : 0, y: g.wide ? 0 : 16 }}
-          animate={showPreview ? { opacity: 1, x: 0, y: 0 } : { opacity: 0 }}
+          initial={sheet ? { opacity: 1 } : { opacity: 0, x: g.wide ? 24 : 0, y: g.wide ? 0 : 16 }}
+          animate={sheet ? { opacity: showPreview ? 1 : 0 } : showPreview ? { opacity: 1, x: 0, y: 0 } : { opacity: 0 }}
           transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
         >
           <div className="eyebrow cat">{book.category || 'Sin categoría'}</div>
@@ -362,5 +399,43 @@ export function Stage({ book, origin, initial, onRead, onClosed, onEdit, onRevie
         <button className="icon-btn stage-close" onClick={flyHome} aria-label="Cerrar vista previa"><Close /></button>
       )}
     </div>
+  )
+}
+
+const BLOBS: [number, number, number][] = [[0.32, 0.37, 0], [0.72, 0.67, 120], [0.53, 0.13, 220], [0.19, 0.84, 300], [0.84, 0.28, 360], [0.55, 0.96, 420], [0.49, 0.52, 180]]
+
+/** The cover spreading in like ink: growing blots, their edges torn by turbulence. */
+function InkCover({ url, w, h }: { url: string; w: number; h: number }) {
+  const ref = useRef<SVGGElement>(null)
+  const id = `ink${useId().replace(/[^a-z0-9]/gi, '')}`
+  useEffect(() => {
+    let raf = 0
+    const t0 = performance.now() + 520
+    const R = Math.max(w, h) * 0.8
+    const tick = (now: number) => {
+      const t = now - t0
+      const cs = ref.current?.children
+      if (cs) BLOBS.forEach(([, , delay], i) => {
+        const p = Math.min(1, Math.max(0, (t - delay) / 1600))
+        cs[i]?.setAttribute('r', (R * (1 - Math.pow(1 - p, 3))).toFixed(1))
+      })
+      if (t < 2100) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [w, h])
+  return (
+    <svg className="ink-cover" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
+      <defs>
+        <filter id={`${id}f`} x="-30%" y="-30%" width="160%" height="160%">
+          <feTurbulence type="fractalNoise" baseFrequency={(5.2 / w).toFixed(4)} numOctaves="3" seed="7" />
+          <feDisplacementMap in="SourceGraphic" scale={w * 0.25} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <mask id={`${id}m`} maskUnits="userSpaceOnUse" x={-w} y={-h} width={w * 3} height={h * 3}>
+          <g ref={ref} filter={`url(#${id}f)`}>{BLOBS.map(([x, y], i) => <circle key={i} cx={x * w} cy={y * h} r="0" fill="#fff" />)}</g>
+        </mask>
+      </defs>
+      <image href={url} x="0" y="0" width={w} height={h} preserveAspectRatio="xMidYMid slice" mask={`url(#${id}m)`} />
+    </svg>
   )
 }

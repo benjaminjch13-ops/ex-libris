@@ -1,4 +1,4 @@
-export type ThemeId = 'auto' | 'nocturna' | 'pergamino' | 'gotica' | 'bosque' | 'oceano' | 'rosa' | 'estrellas' | 'montanas' | 'acogedor' | 'naturaleza' | 'lluvia'
+export type ThemeId = 'auto' | 'nocturna' | 'pergamino' | 'gotica' | 'bosque' | 'oceano' | 'rosa' | 'estrellas' | 'montanas' | 'acogedor' | 'naturaleza' | 'lluvia' | 'cobalto'
 
 interface Theme {
   id: Exclude<ThemeId, 'auto'>
@@ -31,6 +31,7 @@ export const THEMES: Theme[] = [
     sky: 'radial-gradient(ellipse 18px 7px at 12% 70%, #96b07e 98%, transparent), radial-gradient(ellipse 16px 6px at 22% 55%, #a9bf92 98%, transparent), radial-gradient(circle at 88% 20%, #a9bf92 0 10px, transparent 11px), #eef1e6' },
   { id: 'lluvia', name: 'Lluvia', line: 'Tarde gris de ventana mojada y té caliente.', room: '#12161b', accent: '#8fb8d8', wood: '#5a5652', spines: ['#3a4a5c', '#5c6a7a', '#2a3a4a', '#8fb8d8'],
     sky: 'repeating-linear-gradient(105deg, transparent 0 9px, rgba(170,200,230,.25) 9px 10px, transparent 10px 23px), #12161b' },
+  { id: 'cobalto', name: 'Papel y cobalto', line: 'Papel claro, tinta negra y un solo azul. Sobrio, como un catálogo de cine.', light: true, room: '#edebe6', accent: '#1f3fb0', wood: '#cfcac0', spines: ['#1f3fb0', '#141414', '#8c8a84', '#c8402c'] },
 ]
 
 function resolveTheme(id: ThemeId | undefined): Theme {

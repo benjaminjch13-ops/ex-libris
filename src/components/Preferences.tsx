@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { DecorId, ExLibris, HomeSection, ReadingPrefs, ShelfPrefs } from '../types'
+import type { ExLibris, HomeSection, ReadingPrefs, ShelfPrefs } from '../types'
 import { useLibrary } from '../state/library'
 import { Modal } from './Modal'
 import { DataPanel } from './DataPanel'
@@ -124,11 +124,6 @@ export function ReadingPanel({ compact }: { compact?: boolean }) {
   )
 }
 
-const DECORS: { id: DecorId; name: string }[] = [
-  { id: 'planta', name: 'Planta' }, { id: 'pila', name: 'Pila de libros' }, { id: 'gato', name: 'Gato dormido' },
-  { id: 'vela', name: 'Vela' }, { id: 'globo', name: 'Globo terráqueo' }, { id: 'reloj', name: 'Reloj de arena' },
-]
-
 function ShelfPanel() {
   const { settings, updateSettings, books, patchBook, notify } = useLibrary()
   const sp: ShelfPrefs = settings.shelf ?? { group: 'categoria', sort: 'reciente', decor: ['planta', 'pila'] }
@@ -169,16 +164,6 @@ function ShelfPanel() {
             <option value="altura">Por altura</option>
           </select>
         </div>
-      </div>
-      <div className="field">
-        <span className="lbl">Adornos</span>
-        <div className="filters" role="group" aria-label="Adornos de la estantería">
-          {DECORS.map((d) => (
-            <button key={d.id} type="button" className="chip" aria-pressed={sp.decor.includes(d.id)}
-              onClick={() => set({ decor: sp.decor.includes(d.id) ? sp.decor.filter((x) => x !== d.id) : [...sp.decor, d.id] })}>{d.name}</button>
-          ))}
-        </div>
-        <span className="hint">Se reparten por los estantes en el orden en que los eliges.</span>
       </div>
       <div className="field">
         <span className="lbl">Mis estantes</span>

@@ -79,7 +79,7 @@ export function Cover({ book, className = '', style }: { book: Book; className?:
   )
 }
 
-function Spine({ book }: { book: Book }) {
+export function Spine({ book }: { book: Book }) {
   const { spineUrl } = useLibrary()
   const photo = spineUrl(book)
   if (photo) {

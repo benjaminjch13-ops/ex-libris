@@ -180,7 +180,7 @@ export interface Settings {
   /** look of the app; 'auto' follows the system's light/dark setting */
   /** read-aloud: chosen device voice (its voiceURI) and speed */
   tts?: { voice?: string; rate?: number }
-  theme?: 'auto' | 'nocturna' | 'pergamino' | 'gotica' | 'bosque' | 'oceano' | 'rosa' | 'estrellas' | 'montanas' | 'acogedor' | 'naturaleza' | 'lluvia'
+  theme?: 'auto' | 'nocturna' | 'pergamino' | 'gotica' | 'bosque' | 'oceano' | 'rosa' | 'estrellas' | 'montanas' | 'acogedor' | 'naturaleza' | 'lluvia' | 'cobalto'
 }
 
 export interface ReadingPrefs {

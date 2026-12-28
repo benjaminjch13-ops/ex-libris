@@ -1,5 +1,15 @@
 import { test, expect, type Page } from '@playwright/test'
 
+/** The carousel turns its books in 3D, so the cover is clicked where it really is on screen. */
+async function openCover(page: Page) {
+  const cover = page.locator('.tape[tabindex="0"] .shelf-book')
+  await cover.waitFor()
+  await cover.evaluate((e) => e.closest('.carousel')?.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(500)
+  const [x, y] = await cover.evaluate((e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] })
+  await page.mouse.click(x, y)
+}
+
 /** A fake device voice: records what is said and "finishes" each sentence quickly. */
 async function fakeVoice(page: Page) {
   await page.addInitScript(() => {
@@ -35,7 +45,7 @@ const folio = (page: Page) => page.locator('.slot .folio').last().textContent().
 test('escuchar un EPUB: lee frase a frase, resalta y pasa las páginas solo', async ({ page }) => {
   await fakeVoice(page)
   await addEpub(page)
-  await page.locator('.shelf-book').first().click()
+  await openCover(page)
   await page.locator('.preview .btn-gold').first().click()
   await expect(page.getByRole('button', { name: 'Escuchar el libro' })).toBeVisible({ timeout: 15000 })
   await expect(page.locator('.reader .slot .page').first()).toBeVisible()
@@ -98,7 +108,7 @@ test('escuchar un PDF escaneado: lee cada página con reconocimiento de texto', 
   await expect(page.locator('#bf-title')).not.toHaveValue('')
   await page.fill('#bf-title', 'Escaneado'); await page.fill('#bf-author', 'Anónimo')
   await page.locator('button[type=submit]').click()
-  await page.locator('.shelf-book').first().click()
+  await openCover(page)
   await page.locator('.preview .btn-gold').first().click()
   await expect(page.locator('.pdf-page img').first()).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: 'Escuchar el libro' }).click()

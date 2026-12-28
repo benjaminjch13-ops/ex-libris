@@ -177,6 +177,7 @@ function Shell() {
 
   return (
     <div className="room">
+      <div className="grain" aria-hidden />
       <div className="wrap">
         <header className="topbar">
           <button className="wordmark" onClick={() => setView('library')} aria-label={`${libraryName}, ir a la estantería`}>
@@ -227,6 +228,7 @@ function Shell() {
                   onRecs={() => setView('recs')}
                   onYear={() => setView('year')}
                   onGoals={() => setShowSettings('metas')}
+                  onRead={(b) => setReading({ id: b.id, fromStart: !b.progress || b.status === 'terminado' })}
                 />
               )}
               {view === 'year' && <YearReview onBack={() => setView('library')} onOpenBook={openFromElement} />}
