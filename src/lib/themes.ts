@@ -1,4 +1,4 @@
-export type ThemeId = 'auto' | 'nocturna' | 'pergamino' | 'gotica' | 'bosque' | 'oceano' | 'rosa' | 'estrellas' | 'montanas' | 'acogedor' | 'naturaleza' | 'lluvia' | 'cobalto'
+export type ThemeId = 'auto' | 'nocturna' | 'pergamino' | 'gotica' | 'bosque' | 'oceano' | 'rosa' | 'estrellas' | 'montanas' | 'acogedor' | 'naturaleza' | 'lluvia' | 'cobalto' | 'pastel'
 
 interface Theme {
   id: Exclude<ThemeId, 'auto'>
@@ -15,6 +15,8 @@ interface Theme {
 }
 
 export const THEMES: Theme[] = [
+  { id: 'pastel', name: 'Club de lectura', line: 'Crema, pasteles y un toque coral, con dibujitos y notas a mano. Alegre y luminoso.', light: true, room: '#fbf3e8', accent: '#e8735a', wood: '#f4c9b0', spines: ['#a9cfe6', '#f9dc8c', '#eea0a0', '#b8dcb0'],
+    sky: 'linear-gradient(rgba(232,115,90,.12) 1px, transparent 1px) 0 0 / 12px 12px, linear-gradient(90deg, rgba(232,115,90,.12) 1px, transparent 1px) 0 0 / 12px 12px, #fbf3e8' },
   { id: 'nocturna', name: 'Biblioteca nocturna', line: 'Nogal, lámpara cálida y lomos dorados. El clásico.', room: '#13100e', accent: '#cfa864', wood: '#6e4a2e', spines: ['#5b1f24', '#1f3a33', '#23304f', '#8a6d3b'] },
   { id: 'pergamino', name: 'Pergamino', line: 'Papel claro y tinta sepia, para leer de día.', light: true, room: '#efe6d2', accent: '#8c4a2f', wood: '#b58553', spines: ['#8c4a2f', '#4f5b3a', '#2e3d5c', '#c9a45c'] },
   { id: 'gotica', name: 'Gótica', line: 'Medianoche, velas y carmesí. Para Poe y Shelley.', room: '#0f0c10', accent: '#d9667a', wood: '#5a4562', spines: ['#5a1726', '#2b2233', '#3d3046', '#8c2f44'] },
@@ -37,7 +39,7 @@ export const THEMES: Theme[] = [
 function resolveTheme(id: ThemeId | undefined): Theme {
   if (!id || id === 'auto') {
     const light = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches
-    return THEMES.find((t) => t.id === (light ? 'pergamino' : 'nocturna'))!
+    return THEMES.find((t) => t.id === (light ? 'pastel' : 'nocturna'))!
   }
   return THEMES.find((t) => t.id === id) ?? THEMES[0]
 }

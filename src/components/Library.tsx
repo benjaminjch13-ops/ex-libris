@@ -1,7 +1,7 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
 import type { Book, Status } from '../types'
 import { useLibrary } from '../state/library'
-import { Book3D, bookDims } from './BookArt'
+import { Book3D, Cover, bookDims } from './BookArt'
 import { greeting, relTime, useMedia } from '../lib/hooks'
 import { ChevronRight, Heart, Plus } from './Icons'
 import type { Filters } from '../lib/filters'
@@ -44,7 +44,7 @@ interface Props {
 }
 
 export function Library({ visible: all, filters, setFilters, selectedId, onOpen, onAdd, onCollection, onStart, onTbr, onDrop, onRecs, onYear, onGoals, onRead }: Props) {
-  const { books: allBooks, settings, patchBook, setStatus, addToTbr, notify } = useLibrary()
+  const { books: allBooks, settings, updateSettings, patchBook, setStatus, addToTbr, notify } = useLibrary()
   // abandoned books live in the collection, not on the shelf
   const books = useMemo(() => allBooks.filter((b) => b.status !== 'abandonado'), [allBooks])
   const visible = useMemo(() => all.filter((b) => b.status !== 'abandonado'), [all])
@@ -70,6 +70,8 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
   const paperShelves = useMemo(() => group(visible.filter(isPaper)), [visible, shelfPrefs, custom]) // eslint-disable-line react-hooks/exhaustive-deps
   const nDigital = digitalShelves.reduce((n, [, l]) => n + l.length, 0)
   const nPaper = paperShelves.reduce((n, [, l]) => n + l.length, 0)
+  const view = shelfPrefs.view ?? 'carrusel'
+  const setView = (v: 'carrusel' | 'cuadricula') => updateSettings({ shelf: { ...shelfPrefs, view: v } })
   // the carousel shows one collection at a time: digital books, or the paper ones
   const [kind, setKind] = useState<'digital' | 'papel'>('digital')
   const shownKind = nDigital === 0 ? 'papel' : nPaper === 0 ? 'digital' : kind
@@ -93,7 +95,8 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
       <section className="welcome">
         <div>
           <div className="eyebrow">{new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-          <h1>{greeting()}{name ? <>, <em>{name}</em></> : null}.</h1>
+          <h1><span className="mk">{greeting()}</span>{name ? <>, <em>{name}</em></> : null}.</h1>
+          <span className="hand-note" aria-hidden>{books.length ? '¿qué leemos hoy?' : '¡tu primera página te espera!'}</span>
           <p>
             {books.length === 0
               ? 'Tu biblioteca está vacía. Añade un EPUB o un PDF, o escanea un libro de papel, y aparecerá en la estantería.'
@@ -172,14 +175,22 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
           <h2 id="shelves-h">
             {filtering ? <>Resultados <i>({visible.length})</i></> : <>La <i>estantería</i></>}
           </h2>
-          <button className="chip" onClick={onCollection}>Ver colección completa <ChevronRight size={14} /></button>
+          <div className="head-acts">
+            {books.length > 0 && (
+              <div className="view-switch" role="radiogroup" aria-label="Cómo ver la estantería">
+                <button role="radio" aria-checked={view === 'carrusel'} onClick={() => setView('carrusel')} aria-label="Fila de lomos" title="Fila de lomos"><SpinesIcon /></button>
+                <button role="radio" aria-checked={view === 'cuadricula'} onClick={() => setView('cuadricula')} aria-label="Cuadrícula de portadas" title="Cuadrícula de portadas"><GridIcon /></button>
+              </div>
+            )}
+            <button className="chip" onClick={onCollection}>Ver colección completa <ChevronRight size={14} /></button>
+          </div>
         </div>
         {books.length > 0 && <FilterBar filters={filters} setFilters={setFilters} />}
 
         {books.length === 0 ? (
-          <div className="bookcase" style={{ marginTop: 26 }}>
+          <div className="shelf-empty">
+            <GhostRow />
             <div className="empty-state">
-              <EmptyArt kind="shelf" />
               <h3>Los estantes esperan su primer libro</h3>
               <p>Sube un EPUB o un PDF, o escanea el código de barras de un libro de papel. Leeremos su título, autor y portada para colocarlo en su sitio.</p>
               <p className="empty-tip">Tus libros se guardan solo en este dispositivo. ¿No tienes un EPUB a mano? Hay clásicos gratuitos y legales en <a href="https://www.gutenberg.org/browse/languages/es" target="_blank" rel="noopener noreferrer">Project Gutenberg</a>.</p>
@@ -187,7 +198,7 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
             </div>
           </div>
         ) : visible.length === 0 ? (
-          <div className="bookcase" style={{ marginTop: 26 }}>
+          <div className="shelf-empty">
             <div className="empty-state">
               <EmptyArt kind="search" />
               <h3>Ningún libro coincide</h3>
@@ -203,6 +214,9 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
                 <button role="radio" aria-checked={kind === 'papel'} className="box sc" onClick={() => setKind('papel')}>Físicos <span>{nPaper}</span></button>
               </div>
             )}
+            {view === 'cuadricula' ? (
+              <CoverGrid key={shownKind} books={row.books} groups={row.groups} onOpen={onOpen} />
+            ) : (
             <Carousel
               key={shownKind}
               label={shownKind === 'papel' ? 'Libros físicos' : 'Libros digitales'}
@@ -212,6 +226,7 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
               onOpen={onOpen}
               onRead={onRead}
             />
+            )}
           </>
         )}
       </section>
@@ -299,6 +314,56 @@ export function FilterBar({ filters, setFilters, withDropped }: { filters: Filte
           </select>
         </>
       )}
+    </div>
+  )
+}
+
+const SpinesIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M4 5h3v14H4zM9 5h3v14H9z" /><path d="m14.5 6.5 5-1.2 2.6 12.4-5 1.1z" /></svg>
+const GridIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden><rect x="4" y="4" width="6.5" height="7" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="7" rx="1.5" /><rect x="4" y="13" width="6.5" height="7" rx="1.5" /><rect x="13.5" y="13" width="6.5" height="7" rx="1.5" /></svg>
+
+/** An empty row of spines, drawn in outline, waiting for books. */
+function GhostRow() {
+  const hs = [74, 88, 66, 92, 80, 70, 86]
+  return (
+    <div className="ghost-row" aria-hidden>
+      {hs.map((h, i) => <i key={i} style={{ height: `${h}%`, width: 18 + ((i * 7) % 14) }} />)}
+      <b />
+    </div>
+  )
+}
+
+/** The library as a grid of covers, in the same sections as the carousel. */
+function CoverGrid({ books, groups, onOpen }: { books: Book[]; groups: { name: string; start: number }[]; onOpen: Props['onOpen'] }) {
+  const parts = groups.length > 1 ? groups.map((g, i) => ({ name: g.name, list: books.slice(g.start, groups[i + 1]?.start ?? books.length) })) : [{ name: '', list: books }]
+  return (
+    <div className="cover-grid-wrap">
+      {parts.map((p) => (
+        <section key={p.name || 'all'} className="cg-part" aria-label={p.name || 'Libros'}>
+          {p.name && <h3 className="cg-head">{p.name} <span>{p.list.length}</span></h3>}
+          <ul className="cover-grid" role="list">
+            {p.list.map((b) => {
+              const pct = b.status === 'leyendo' && b.progress ? Math.round(b.progress.percent * 100) : null
+              return (
+                <li key={b.id}>
+                  <button
+                    className="cg-item"
+                    onClick={(e) => onOpen(b, { rect: (e.currentTarget.querySelector('.cg-cover') as HTMLElement).getBoundingClientRect(), pose: 'flat' })}
+                    aria-label={`${b.title}, de ${b.author || 'autor desconocido'}. Abrir vista previa`}
+                  >
+                    <span className={`cg-cover coll-cover shelf-book${b.loan ? ' loaned' : ''}`} data-book-id={b.id}>
+                      <Cover book={b} />
+                      {b.favorite && <Heart className="cg-fav" size={14} filled />}
+                      {pct != null && <span className="cg-meter"><i style={{ width: `${pct}%` }} /></span>}
+                    </span>
+                    <b>{b.title}</b>
+                    <span>{b.author || 'Autor desconocido'}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }

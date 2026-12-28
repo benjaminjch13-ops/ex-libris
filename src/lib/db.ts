@@ -89,7 +89,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontScale: 1,
   night: false,
   pageMode: 'auto',
-  theme: 'nocturna',
+  theme: 'pastel',
   reading: { font: 'literata', spacing: 'normal', margins: 'normal', align: 'justificado', paper: 'tema' },
   shelf: { group: 'categoria', sort: 'reciente', decor: ['planta', 'pila'] },
   customShelves: [],

@@ -180,7 +180,7 @@ export interface Settings {
   /** look of the app; 'auto' follows the system's light/dark setting */
   /** read-aloud: chosen device voice (its voiceURI) and speed */
   tts?: { voice?: string; rate?: number }
-  theme?: 'auto' | 'nocturna' | 'pergamino' | 'gotica' | 'bosque' | 'oceano' | 'rosa' | 'estrellas' | 'montanas' | 'acogedor' | 'naturaleza' | 'lluvia' | 'cobalto'
+  theme?: 'auto' | 'nocturna' | 'pergamino' | 'gotica' | 'bosque' | 'oceano' | 'rosa' | 'estrellas' | 'montanas' | 'acogedor' | 'naturaleza' | 'lluvia' | 'cobalto' | 'pastel'
 }
 
 export interface ReadingPrefs {
@@ -195,6 +195,8 @@ export interface ShelfPrefs {
   group: 'categoria' | 'genero' | 'autor' | 'estante' | 'ninguno'
   sort: 'titulo' | 'autor' | 'reciente' | 'color' | 'altura'
   decor: DecorId[]
+  /** home shelf: a turning row of spines, or a grid of covers */
+  view?: 'carrusel' | 'cuadricula'
 }
 export type DecorId = 'planta' | 'gato' | 'vela' | 'globo' | 'reloj' | 'pila'
 

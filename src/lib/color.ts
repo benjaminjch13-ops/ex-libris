@@ -23,6 +23,23 @@ const CLOTHS: Palette[] = [
   { bg: '#d8ccb3', fg: '#2b2219', accent: '#7a2e25' }, // linen
 ]
 
+/** Pastel cloths for the «Club de lectura» theme: light, cheerful tones with dark ink. */
+const PASTELS: Palette[] = [
+  { bg: '#bcdcf0', fg: '#24323d', accent: '#d9583e' }, // sky
+  { bg: '#f8df8f', fg: '#3a2e14', accent: '#c0563f' }, // butter
+  { bg: '#f6c4ab', fg: '#3d241a', accent: '#2f5d7c' }, // peach
+  { bg: '#c4e3bd', fg: '#20361f', accent: '#c0563f' }, // mint
+  { bg: '#d6c9ef', fg: '#2c2440', accent: '#c0563f' }, // lilac
+  { bg: '#f2b8b5', fg: '#3d1f1f', accent: '#2f5d7c' }, // rose
+  { bg: '#ef9a82', fg: '#2b1a14', accent: '#fff6ea' }, // coral
+  { bg: '#9fd1cc', fg: '#163331', accent: '#c0563f' }, // sea glass
+  { bg: '#f4e6cf', fg: '#2b2420', accent: '#e8735a' }, // cream
+  { bg: '#8fb1d9', fg: '#14243a', accent: '#fff6ea' }, // cornflower
+]
+export function pastelFor(seed: string): Palette {
+  return PASTELS[hash(seed + 'pastel') % PASTELS.length]
+}
+
 export function paletteFor(seed: string): Palette {
   return CLOTHS[hash(seed) % CLOTHS.length]
 }

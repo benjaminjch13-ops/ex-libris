@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Book } from '../types'
-import { hash } from '../lib/color'
+import { hash, pastelFor } from '../lib/color'
 import { useLibrary } from '../state/library'
 
 const MOTIFS = ['arcos', 'ondas', 'estrellas', 'rombos', 'lineas', 'circulos', 'hojas', 'marco'] as const
@@ -48,10 +48,18 @@ function Motif({ kind, color }: { kind: string; color: string }) {
   }
 }
 
+/** The book's cloth colours; in the pastel theme, generated books wear pastel cloth. */
+export function usePalette(book: Book) {
+  const { settings } = useLibrary()
+  const t = settings.theme ?? 'pastel'
+  const pastel = t === 'pastel' || (t === 'auto' && typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: light)').matches)
+  return pastel ? pastelFor(book.id) : book.palette
+}
+
 export function Cover({ book, className = '', style }: { book: Book; className?: string; style?: CSSProperties }) {
   const { coverUrl } = useLibrary()
   const url = coverUrl(book)
-  const p = book.palette
+  const p = usePalette(book)
   if (url) {
     return (
       <div className={`cover cover-image ${className}`} style={style}>
@@ -82,6 +90,7 @@ export function Cover({ book, className = '', style }: { book: Book; className?:
 export function Spine({ book }: { book: Book }) {
   const { spineUrl } = useLibrary()
   const photo = spineUrl(book)
+  const p = usePalette(book)
   if (photo) {
     return (
       <div className="spine spine-photo">
@@ -89,7 +98,6 @@ export function Spine({ book }: { book: Book }) {
       </div>
     )
   }
-  const p = book.palette
   const variant = hash(book.id + 'spine') % 3
   const surname = (book.author || '').split(/[,\s]+/).filter(Boolean).pop() ?? ''
   return (
@@ -116,12 +124,16 @@ export function Book3D({ book, dims, className = '', style, innerPage }: {
   style?: CSSProperties
   innerPage?: React.ReactNode
 }) {
+  const { coverUrl } = useLibrary()
+  const pal = usePalette(book)
+  // a photographed cover keeps its own colour on the back; generated ones follow the theme
+  const back = coverUrl(book) ? book.palette.bg : pal.bg
   return (
     <div
       className={`book3d ${className}`}
       style={{ ...style, '--w': `${dims.w}px`, '--h': `${dims.h}px`, '--d': `${dims.d}px` } as CSSProperties}
     >
-      <div className="b-face b-back" style={{ background: book.palette.bg }} />
+      <div className="b-face b-back" style={{ background: back }} />
       <div className="b-face b-pages-r" />
       <div className="b-face b-pages-t" />
       <div className="b-face b-pages-b" />
@@ -130,7 +142,7 @@ export function Book3D({ book, dims, className = '', style, innerPage }: {
       <div className="b-face b-front">
         <div className="b-front-out"><Cover book={book} /></div>
         {book.loan && <i className="loan-tab front" aria-hidden />}
-        <div className="b-front-in" style={{ background: book.palette.bg }}><div className="endpaper" /></div>
+        <div className="b-front-in" style={{ background: back }}><div className="endpaper" /></div>
       </div>
     </div>
   )

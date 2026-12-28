@@ -5,7 +5,7 @@ import App from './App'
 import { applyTheme, type ThemeId } from './lib/themes'
 
 // paint the saved theme before the first frame
-try { applyTheme((localStorage.getItem('exl-theme') as ThemeId | null) ?? 'nocturna') } catch { /* ignore */ }
+try { applyTheme((localStorage.getItem('exl-theme') as ThemeId | null) ?? 'pastel') } catch { /* ignore */ }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

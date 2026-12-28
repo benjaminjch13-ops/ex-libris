@@ -37,7 +37,7 @@ export function Preferences({ onClose, initialTab = 'apariencia' }: { onClose: (
 
 function Appearance() {
   const { settings, updateSettings } = useLibrary()
-  const value = settings.theme ?? 'nocturna'
+  const value = settings.theme ?? 'pastel'
   return (
     <div className="fields">
       <div className="field">
@@ -56,8 +56,8 @@ function Appearance() {
           ))}
         </div>
         <label className="check" style={{ marginTop: 4 }}>
-          <input type="checkbox" checked={value === 'auto'} onChange={(e) => updateSettings({ theme: (e.target.checked ? 'auto' : 'nocturna') as ThemeId })} />
-          Automático: Pergamino de día y Biblioteca nocturna de noche, según tu teléfono
+          <input type="checkbox" checked={value === 'auto'} onChange={(e) => updateSettings({ theme: (e.target.checked ? 'auto' : 'pastel') as ThemeId })} />
+          Automático: Club de lectura de día y Biblioteca nocturna de noche, según tu teléfono
         </label>
       </div>
       <div className="row2">
