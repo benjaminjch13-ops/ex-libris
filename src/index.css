@@ -2096,3 +2096,10 @@ button.grow:hover { background: rgb(var(--fg-rgb) / .04); }
 .section-head { flex-wrap: wrap; }
 .section-head .head-acts { margin-left: auto; }
 @media (max-width: 640px) { .section-head .head-acts .chip { font-size: 12.5px; } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.shelf-section { margin-top: 18px; }
+.shelf-tools { display: flex; align-items: flex-start; gap: 12px; }
+.shelf-tools .filters { flex: 1; min-width: 0; margin-top: 0; }
+.shelf-tools .view-switch { flex: none; }
+.shelf-more { display: flex; justify-content: center; margin: 18px 0 8px; }
+.filters-extra { margin-left: auto; display: inline-flex; }

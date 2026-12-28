@@ -92,15 +92,6 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
   return (
     <>
       <section className="welcome">
-        <p className="lead">
-          {books.length === 0
-            ? 'Tu biblioteca está vacía. Añade un EPUB o un PDF, o escanea un libro de papel, y aparecerá en la estantería.'
-            : lead
-              ? <>Tienes <em>{lead.title}</em> {lead.progress?.page ? <>abierto por la página {lead.progress.page}</> : 'entre manos'}. Desliza los lomos para hojear otro.</>
-              : window.matchMedia?.('(hover: none)').matches
-                ? 'Desliza la fila de lomos y toca la portada para abrir el libro.'
-                : 'Arrastra la fila de lomos o usa las flechas; haz clic en la portada para abrirla.'}
-        </p>
         {!hidden.has('resumen') && <dl className="stats" aria-label="Resumen de la biblioteca">
           <div className="stat"><Books size={18} /><dd>{books.length}</dd><dt>{books.length === 1 ? 'libro' : 'libros'}</dt></div>
           <div className="stat"><BookOpen size={18} /><dd>{reading.length}</dd><dt>en curso</dt></div>
@@ -165,21 +156,17 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
       })}
 
       <section aria-labelledby="shelves-h" className="shelf-section">
-        <div className="section-head">
-          <h2 id="shelves-h">
-            {filtering ? <>Resultados <i>({visible.length})</i></> : <>La <i>estantería</i></>}
-          </h2>
-          <div className="head-acts">
-            {books.length > 0 && (
+        <h2 id="shelves-h" className="sr-only">{filtering ? `Resultados (${visible.length})` : 'La estantería'}</h2>
+        {books.length > 0 && (
+          <div className="shelf-tools">
+            <FilterBar filters={filters} setFilters={setFilters} extra={
               <div className="view-switch" role="radiogroup" aria-label="Cómo ver la estantería">
                 <button role="radio" aria-checked={view === 'carrusel'} onClick={() => setView('carrusel')} aria-label="Fila de lomos" title="Fila de lomos"><SpinesIcon /></button>
                 <button role="radio" aria-checked={view === 'cuadricula'} onClick={() => setView('cuadricula')} aria-label="Cuadrícula de portadas" title="Cuadrícula de portadas"><GridIcon /></button>
               </div>
-            )}
-            <button className="chip" onClick={onCollection}>Ver colección completa <ChevronRight size={14} /></button>
+            } />
           </div>
-        </div>
-        {books.length > 0 && <FilterBar filters={filters} setFilters={setFilters} />}
+        )}
 
         {books.length === 0 ? (
           <div className="shelf-empty">
@@ -223,6 +210,11 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
             )}
           </>
         )}
+        {books.length > 0 && (
+          <div className="shelf-more">
+            <button className="chip" onClick={onCollection}>Ver colección completa <ChevronRight size={14} /></button>
+          </div>
+        )}
       </section>
     </>
   )
@@ -262,7 +254,7 @@ function groupBooks(list: Book[], prefs: ShelfPrefs, custom: string[]): [string,
   return groups.sort((a, b) => a[0].localeCompare(b[0], 'es'))
 }
 
-export function FilterBar({ filters, setFilters, withDropped }: { filters: Filters; setFilters: (f: Filters) => void; withDropped?: boolean }) {
+export function FilterBar({ filters, setFilters, withDropped, extra }: { filters: Filters; setFilters: (f: Filters) => void; withDropped?: boolean; extra?: React.ReactNode }) {
   const { books: every, settings } = useLibrary()
   const custom = settings.customShelves ?? []
   const books = withDropped ? every : every.filter((b) => b.status !== 'abandonado')
@@ -308,6 +300,7 @@ export function FilterBar({ filters, setFilters, withDropped }: { filters: Filte
           </select>
         </>
       )}
+      {extra && <span className="filters-extra">{extra}</span>}
     </div>
   )
 }
