@@ -29,6 +29,15 @@ function numberBlocks(chapters: Chapter[]): Chapter[] {
   })
 }
 
+/** The text of each numbered paragraph of a chapter, in the same order (and numbering) as the reader uses. */
+export function blockTexts(html: string): string[] {
+  const t = document.createElement('template')
+  t.innerHTML = html
+  const out: string[] = []
+  t.content.querySelectorAll(BLOCKS).forEach((el) => { if (!el.querySelector(BLOCKS)) out.push(el.textContent ?? '') })
+  return out
+}
+
 export async function loadSource(book: Book): Promise<ReaderSource> {
   if (book.format === 'catalogo') {
     throw new BookFileError('Este libro está en tu catálogo pero aún no tiene archivo. Usa «Editar datos» para subir el EPUB o PDF y leerlo aquí.')

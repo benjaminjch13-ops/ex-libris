@@ -153,6 +153,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const removeBook = useCallback(async (id: string) => {
     const s = await store()
     await s.deleteBook(id)
+    s.setSetting(`txt:${id}`, undefined).catch(() => {})
     setBooks((list) => list.filter((x) => x.id !== id))
     if (tbrRef.current.includes(id)) {
       const next = tbrRef.current.filter((x) => x !== id)

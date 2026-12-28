@@ -3,6 +3,40 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+
+/**
+ * The page reader (OCR) is self-hosted: Tesseract's worker, its WebAssembly engine and the Spanish
+ * model are copied from node_modules into /ocr/ of the PWA build and served from there in dev.
+ * They are only downloaded the first time someone photographs a page or listens to a scanned PDF.
+ */
+const req = createRequire(import.meta.url)
+const pkgDir = (name: string) => dirname(req.resolve(`${name}/package.json`))
+const OCR_FILES: Record<string, () => string> = {
+  'worker.min.js': () => join(pkgDir('tesseract.js'), 'dist/worker.min.js'),
+  'tesseract-core-lstm.wasm.js': () => join(pkgDir('tesseract.js-core'), 'tesseract-core-lstm.wasm.js'),
+  'tesseract-core-simd-lstm.wasm.js': () => join(pkgDir('tesseract.js-core'), 'tesseract-core-simd-lstm.wasm.js'),
+  'tesseract-core-relaxedsimd-lstm.wasm.js': () => join(pkgDir('tesseract.js-core'), 'tesseract-core-relaxedsimd-lstm.wasm.js'),
+  'spa.traineddata.gz': () => join(pkgDir('@tesseract.js-data/spa'), '4.0.0_best_int/spa.traineddata.gz'),
+}
+const ocrAssets = (base: string): Plugin => ({
+  name: 'ocr-assets',
+  configureServer(server) {
+    server.middlewares.use((rq, res, next) => {
+      const m = rq.url?.match(/\/ocr\/([\w.-]+)$/)
+      const f = m && OCR_FILES[m[1]]
+      if (!f) return next()
+      res.setHeader('Content-Type', m[1].endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
+      res.end(readFileSync(f()))
+    })
+  },
+  generateBundle() {
+    for (const [name, f] of Object.entries(OCR_FILES)) this.emitFile({ type: 'asset', fileName: `ocr/${name}`, source: readFileSync(f()) })
+  },
+  transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'exl-ocr', content: `${base}ocr/` }, injectTo: 'head' }],
+})
 
 /**
  * Two builds from the same code:
@@ -35,6 +69,7 @@ export default defineConfig(({ mode }) => {
       ...(pages
         ? [
             headTags,
+            ocrAssets(base),
             VitePWA({
               registerType: 'autoUpdate',
               includeAssets: ['icons/*.png'],
@@ -65,7 +100,14 @@ export default defineConfig(({ mode }) => {
                 // the PDF engine ships inside the main bundle, so allow large files in the offline cache
                 maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
                 globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+                // the page reader is big and optional: it is cached the first time it is used, not on install
+                globIgnores: ['ocr/**'],
                 runtimeCaching: [
+                  {
+                    urlPattern: /\/ocr\/[\w.-]+$/,
+                    handler: 'CacheFirst',
+                    options: { cacheName: 'ocr', expiration: { maxEntries: 10 }, cacheableResponse: { statuses: [200] } },
+                  },
                   {
                     urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
                     handler: 'CacheFirst',
@@ -81,7 +123,7 @@ export default defineConfig(({ mode }) => {
               },
             }),
           ]
-        : [viteSingleFile()]),
+        : [viteSingleFile(), ...(mode === 'development' ? [ocrAssets(base)] : [])]),
     ],
     define: {
       __BETA__: JSON.stringify(pages),

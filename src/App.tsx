@@ -8,7 +8,8 @@ import { TimerPill, elapsed, useReadingTimer } from './components/Timer'
 import { LoanDialog, lendable, loanState } from './components/Loans'
 import { ConfirmDialog } from './components/Modal'
 import { applyFilters, EMPTY_FILTERS, type Filters } from './lib/filters'
-import { Check, Clock, Close, Plus, Settings as SettingsIcon, Books, BarChart, Queue, Bag, More, Shelf, Sparkle } from './components/Icons'
+import type { ReaderJump } from './components/reader/Reader'
+import { Camera, Check, Clock, Close, Plus, Settings as SettingsIcon, Books, BarChart, Queue, Bag, More, Shelf, Sparkle } from './components/Icons'
 import type { SharedIn } from './components/Wishlist'
 import { isManual } from './lib/books'
 import type { PrefTab } from './components/Preferences'
@@ -26,6 +27,7 @@ const Tbr = lazy(() => import('./components/Tbr').then((m) => ({ default: m.Tbr 
 const Wishlist = lazy(() => import('./components/Wishlist').then((m) => ({ default: m.Wishlist })))
 const Recs = lazy(() => import('./components/Recs').then((m) => ({ default: m.Recs })))
 const ReviewDialog = lazy(() => import('./components/ReviewDialog').then((m) => ({ default: m.ReviewDialog })))
+const PageFinder = lazy(() => import('./components/PageFinder').then((m) => ({ default: m.PageFinder })))
 const DropDialog = lazy(() => import('./components/Flows').then((m) => ({ default: m.DropDialog })))
 const PageDialog = lazy(() => import('./components/Flows').then((m) => ({ default: m.PageDialog })))
 const NextUpDialog = lazy(() => import('./components/Flows').then((m) => ({ default: m.NextUpDialog })))
@@ -71,7 +73,14 @@ function Shell() {
   // the text search lives in «Colección completa»; leaving it clears the query so the shelves never stay filtered unseen
   useEffect(() => { if (view !== 'collection') setFilters((f) => (f.q ? { ...f, q: '' } : f)) }, [view])
   const [stage, setStage] = useState<{ id: string; origin: OpenOrigin; initial: 'enter' | 'return'; n: number } | null>(null)
-  const [reading, setReading] = useState<{ id: string; fromStart: boolean } | null>(null)
+  const [reading, setReading] = useState<{ id: string; fromStart: boolean; jump?: ReaderJump } | null>(null)
+  // «Abrir por foto»: the camera opens straight away; the dialog follows with the photo
+  const [finder, setFinder] = useState<{ file: File; n: number } | null>(null)
+  const camInput = useRef<HTMLInputElement>(null)
+  const openCamera = () => {
+    if (!books.some((b) => b.format === 'epub' || b.format === 'pdf')) { notify('Primero añade libros en EPUB o PDF: la foto se busca en ellos.', 'error'); return }
+    camInput.current?.click()
+  }
   const [form, setForm] = useState<{ book?: Book; kind?: AddKind; preset?: Partial<Book>; onSaved?: (b: Book) => void } | null>(null)
   const [confirmDel, setConfirmDel] = useState<Book | null>(null)
   const [showSettings, setShowSettings] = useState<PrefTab | false>(false)
@@ -176,10 +185,12 @@ function Shell() {
               : <i>{libraryName}</i>}
             {__BETA__ && <span className="beta-tag">Beta</span>}
           </button>
+          <input ref={camInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setFinder({ file: f, n: Date.now() }) }} />
           {installEvt && (
             <button className="chip hide-sm" onClick={install}>Instalar app</button>
           )}
           <nav className="topnav" aria-label="Secciones">
+            <button className="icon-btn" onClick={openCamera} aria-label="Abrir un libro con una foto de su página" title="Abrir por foto: fotografía una página y la abrimos en tu EPUB o PDF"><Camera /></button>
             <button className="icon-btn hide-sm" aria-pressed={view === 'recs'} onClick={() => go('recs')} aria-label="Libros que pueden gustarte" title="Libros que pueden gustarte"><Sparkle /></button>
             <button className="icon-btn hide-sm" aria-pressed={view === 'tbr'} onClick={() => go('tbr')} aria-label="Por leer" title="Por leer"><Queue /></button>
             <button className="icon-btn hide-sm" aria-pressed={view === 'wishlist'} onClick={() => go('wishlist')} aria-label="Wishlist" title="Wishlist"><Bag /></button>
@@ -277,7 +288,7 @@ function Shell() {
       )}
 
       <Suspense fallback={null}><AnimatePresence>
-        {reading && readingBook && <Reader key={reading.id} book={readingBook} fromStart={reading.fromStart} onClose={closeReader} />}
+        {reading && readingBook && <Reader key={reading.id} book={readingBook} fromStart={reading.fromStart} jump={reading.jump} onClose={closeReader} />}
       </AnimatePresence></Suspense>
 
       <Suspense fallback={null}><AnimatePresence>
@@ -314,6 +325,16 @@ function Shell() {
       <AnimatePresence>
         {lendFor && <LoanDialog key={lendFor.id} book={books.find((b) => b.id === lendFor.id) ?? lendFor} onClose={() => setLendFor(null)} />}
       </AnimatePresence>
+      <Suspense fallback={null}><AnimatePresence>
+        {finder && (
+          <PageFinder
+            key={finder.n}
+            file={finder.file}
+            onClose={() => setFinder(null)}
+            onOpen={(b, jump) => { setFinder(null); setStage(null); setView('library'); setReading({ id: b.id, fromStart: false, jump }) }}
+          />
+        )}
+      </AnimatePresence></Suspense>
       <Suspense fallback={null}><AnimatePresence>
         {nextUp && <NextUpDialog afterId={nextUp} onClose={() => setNextUp(null)} onStart={(b) => { setStage(null); startBook(b) }} onGoTbr={() => { setStage(null); setView('tbr') }} />}
       </AnimatePresence></Suspense>

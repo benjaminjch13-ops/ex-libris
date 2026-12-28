@@ -15,10 +15,17 @@ import { uid } from '../../lib/db'
 import { MARGIN_K, readingKey } from '../../lib/reading'
 import { ReadingPanel } from '../Preferences'
 import { haptic } from '../../lib/haptics'
+import { ReadAloud } from './ReadAloud'
+import { supportsSpeech } from '../../lib/speech'
+import { Headphones } from '../Icons'
+
+/** Open at a found place (a photographed page): a paragraph of an EPUB or a page of a PDF. */
+export type ReaderJump = { chapter: number; block: number } | { pdfPage: number }
 
 interface Props {
   book: Book
   fromStart: boolean
+  jump?: ReaderJump
   onClose: (finishedNow?: boolean) => void
 }
 
@@ -26,7 +33,7 @@ type Load = { state: 'loading' } | { state: 'error'; message: string } | { state
 
 const FONT_STEPS = [0.85, 0.92, 1, 1.1, 1.2, 1.32, 1.46]
 
-export function Reader({ book, fromStart, onClose }: Props) {
+export function Reader({ book, fromStart, jump, onClose }: Props) {
   const { settings, updateSettings, saveProgress, patchBook, addHistory, notify } = useLibrary()
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const vp = useViewport()
@@ -68,6 +75,7 @@ export function Reader({ book, fromStart, onClose }: Props) {
           vp={vp}
           reduce={reduce}
           fromStart={fromStart}
+          jump={jump}
           onClose={onClose}
           settings={settings}
           updateSettings={updateSettings}
@@ -105,12 +113,13 @@ export function Reader({ book, fromStart, onClose }: Props) {
 
 type Lib = ReturnType<typeof useLibrary>
 
-function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updateSettings, saveProgress, patchBook, addHistory, notify }: {
+function ReaderBody({ book, src, vp, reduce, fromStart, jump, onClose, settings, updateSettings, saveProgress, patchBook, addHistory, notify }: {
   book: Book
   src: ReaderSource
   vp: { w: number; h: number }
   reduce: boolean
   fromStart: boolean
+  jump?: ReaderJump
   onClose: (finishedNow?: boolean) => void
   settings: Lib['settings']
   updateSettings: Lib['updateSettings']
@@ -121,6 +130,8 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
 }) {
   const { setStatus } = useLibrary()
   const [readPop, setReadPop] = useState(false)
+  // read-aloud player open (it takes the place of the progress bar, and is a little taller)
+  const [listen, setListen] = useState(false)
   const isPdf = src.kind === 'pdf'
   // PDF: scanned books get their margins trimmed, two-page scans split and a little more contrast, unless the reader says otherwise
   const scanned = src.kind === 'pdf' && src.scanned
@@ -145,7 +156,7 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
     const narrow = vp.w < 600
     // on phones the title sits on its own row under the tools, so the bar is taller
     const short = vp.h < 500 // phone held sideways: the bars are slimmer
-    const availH = vp.h - (narrow ? 150 : short ? 92 : 128)
+    const availH = vp.h - (narrow ? 150 : short ? 92 : 128) - (listen ? 14 : 0)
     if (isPdf && pdfFitted) {
       // trimmed or split pages change shape page to page: give them all the room and fit each one inside
       const pageH = Math.max(200, availH)
@@ -167,7 +178,7 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
     // phones are tall and narrow: let the page use that height instead of leaving empty bands
     const pageH = Math.min(availH, pageW / (narrow ? 0.48 : 0.56))
     return { pageW: Math.floor(pageW), pageH: Math.floor(pageH) }
-  }, [vp.w, vp.h, spread, isPdf, src, pdfFitted])
+  }, [vp.w, vp.h, spread, isPdf, src, pdfFitted, listen])
 
   // a new reading look (font, spacing, margins, alignment) is a new text box, so the book is paginated again
   const rKey = readingKey(settings.reading)
@@ -206,11 +217,19 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
 
   // ---- position (kept as chapter + ratio so it survives re-pagination) ----
   const loc = useRef<{ chapter: number; ratio: number; page: number } | null>(null)
+  // a paragraph to open at, placed exactly once the chapter is paginated
+  const pendingBlock = useRef<{ c: number; b: number } | null>(null)
   if (loc.current === null) {
     const p = book.progress
-    loc.current = fromStart || !p ? { chapter: 0, ratio: 0, page: 0 } : { chapter: p.chapter, ratio: p.ratio, page: Math.max(0, p.page - 1) }
-    if (fromStart || !p) loc.current.chapter = -1 // title page
+    if (jump && 'pdfPage' in jump) loc.current = { chapter: 0, ratio: 0, page: jump.pdfPage }
+    else if (jump) { loc.current = { chapter: jump.chapter, ratio: 0, page: 0 }; pendingBlock.current = { c: jump.chapter, b: jump.block } }
+    else {
+      loc.current = fromStart || !p ? { chapter: 0, ratio: 0, page: 0 } : { chapter: p.chapter, ratio: p.ratio, page: Math.max(0, p.page - 1) }
+      if (fromStart || !p) loc.current.chapter = -1 // title page
+    }
   }
+  const [found, setFound] = useState<{ c: number; b: number } | null>(jump && 'chapter' in jump ? { c: jump.chapter, b: jump.block } : null)
+  useEffect(() => { if (!found) return; const t = setTimeout(() => setFound(null), 3600); return () => clearTimeout(t) }, [found])
   const [slot, setSlot] = useState(0)
   const [ready, setReady] = useState(false)
 
@@ -225,16 +244,19 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
     if (l.chapter < 0) return 0
     const start = pages.findIndex((p) => p.t === 'flow' && p.c === l.chapter)
     if (start < 0) return 0
+    const pb = pendingBlock.current
+    if (pb && pagination?.blockPage[pb.c]) return start + (pagination.blockPage[pb.c][pb.b] ?? 0)
     const n = (pages[start] as Extract<PageRef, { t: 'flow' }>).n
     return Math.min(start + Math.round(l.ratio * n), start + n - 1)
-  }, [pages, src.kind, total])
+  }, [pages, src.kind, total, pagination])
 
   // place the reader whenever pagination or layout changes
   useEffect(() => {
     if (!total) return
     setSlot(slotOfPage(pageFromLoc(), spread))
     setReady(true)
-  }, [total, spread, pageFromLoc])
+    if (pagination) pendingBlock.current = null
+  }, [total, spread, pageFromLoc, pagination])
 
   const currentPage = useMemo(() => {
     const p = pageOfSlot(slot, spread)
@@ -394,10 +416,15 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
   // Highlights are painted with one generated stylesheet, so the chapter HTML never re-renders.
   const highlightCss = useMemo(() => {
     const rules = highlights.map((h) => `.flow[data-c="${h.chapter}"] [data-b="${h.block}"]{--hl:var(--hl-${h.color})}`)
+    if (found) rules.push(`.flow[data-c="${found.c}"] [data-b="${found.b}"] > .hlx{animation:found-flash 3.4s ease-out}`)
     if (marking && hoverBlock) rules.push(`.flow[data-c="${hoverBlock.c}"] [data-b="${hoverBlock.b}"]{outline:2px dashed var(--hl-${markColor}-line);outline-offset:3px;border-radius:2px}`)
     return rules.join('\n')
-  }, [highlights, marking, hoverBlock, markColor])
+  }, [highlights, marking, hoverBlock, markColor, found])
   const [placing, setPlacing] = useState(false)
+  const startListening = () => {
+    if (!supportsSpeech()) { notify('Este navegador no puede leer en voz alta. Prueba con Safari o Chrome.', 'error'); return }
+    setMarking(false); setPlacing(false); setListen((v) => !v)
+  }
   const [openNote, setOpenNote] = useState<{ note: Note; isNew: boolean } | null>(null)
   const saveNote = (n: Note) => {
     const rest = (book.notes ?? []).filter((x) => x.id !== n.id)
@@ -596,6 +623,7 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
         <button className="icon-btn" onClick={() => setTocOpen((v) => !v)} aria-pressed={tocOpen} aria-label="Índice y notas" title="Índice y notas"><List /></button>
         <button className="icon-btn" onClick={() => { if (isPdf) { notify('El subrayado de párrafos funciona en EPUB y libros de texto; en PDF usa las notas.', 'error'); return } setPlacing(false); setMarking((v) => !v) }} aria-pressed={marking} aria-label={marking ? 'Terminar de subrayar' : 'Subrayar párrafos'} title="Subrayar párrafos (S)"><Highlighter /></button>
         <button className="icon-btn" onClick={() => { setMarking(false); setPlacing((v) => !v) }} aria-pressed={placing} aria-label={placing ? 'Cancelar nota' : 'Pegar un post-it'} title="Pegar un post-it (N)"><StickyNote /></button>
+        <button className="icon-btn" onClick={startListening} aria-pressed={listen} aria-label="Escuchar el libro" title="Escuchar el libro"><Headphones /></button>
         <div className="ttl"><b>{book.title}</b><span>{chapterTitle}</span></div>
         <div className="reader-tools">
           {isPdf ? (
@@ -813,6 +841,21 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
         </AnimatePresence>
       </div>
 
+      {listen && ready && total > 0 ? (
+        <ReadAloud
+          book={book}
+          src={src}
+          pages={pages}
+          blockPage={pagination?.blockPage ?? null}
+          box={box}
+          currentPage={currentPage}
+          spread={spread}
+          flipping={!!flip}
+          go={go}
+          jumpToPage={jumpToPage}
+          onClose={() => setListen(false)}
+        />
+      ) : (
       <div className="reader-foot" style={{ opacity: idle && !tocOpen ? 0 : 1 }}>
         <span style={{ minWidth: 130 }}>{ready ? pageLabel : ' '}</span>
         <label className="sr-only" htmlFor="rd-progress">Ir a la página</label>
@@ -831,6 +874,7 @@ function ReaderBody({ book, src, vp, reduce, fromStart, onClose, settings, updat
           {savedVisible ? <><Check size={14} /> Guardado</> : ''}
         </span>
       </div>
+      )}
     </>
   )
 }
