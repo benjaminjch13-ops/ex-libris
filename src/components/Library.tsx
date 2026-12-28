@@ -2,8 +2,8 @@ import { Suspense, lazy, useMemo, useState } from 'react'
 import type { Book, Status } from '../types'
 import { useLibrary } from '../state/library'
 import { Book3D, Cover, bookDims } from './BookArt'
-import { greeting, relTime, useMedia } from '../lib/hooks'
-import { ChevronRight, Heart, Plus } from './Icons'
+import { relTime, useMedia } from '../lib/hooks'
+import { BookOpen, Books, Check, ChevronRight, Heart, Plus } from './Icons'
 import type { Filters } from '../lib/filters'
 import { staleBook, weeksSince } from '../lib/books'
 import { TbrNext } from './TbrNext'
@@ -83,7 +83,6 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
     return { books: list, groups }
   }, [shownKind, paperShelves, digitalShelves])
 
-  const name = settings.readerName.trim()
   const lead = reading[0]
   // the carousel opens on the book just closed, or the one being read
   const focusId = selectedId ?? lead?.id
@@ -93,25 +92,20 @@ export function Library({ visible: all, filters, setFilters, selectedId, onOpen,
   return (
     <>
       <section className="welcome">
-        <div>
-          <div className="eyebrow">{new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-          <h1><span className="mk">{greeting()}</span>{name ? <>, <em>{name}</em></> : null}.</h1>
-          <span className="hand-note" aria-hidden>{books.length ? '¿qué leemos hoy?' : '¡tu primera página te espera!'}</span>
-          <p>
-            {books.length === 0
-              ? 'Tu biblioteca está vacía. Añade un EPUB o un PDF, o escanea un libro de papel, y aparecerá en la estantería.'
-              : lead
-                ? <>Tienes <em>{lead.title}</em> {lead.progress?.page ? <>abierto por la página {lead.progress.page}</> : 'entre manos'}. Desliza los lomos para hojear otro.</>
-                : window.matchMedia?.('(hover: none)').matches
-                  ? 'Desliza la fila de lomos y toca la portada para abrir el libro.'
-                  : 'Arrastra la fila de lomos o usa las flechas; haz clic en la portada para abrirla.'}
-          </p>
-        </div>
-        {!hidden.has('resumen') && <div className="stats" aria-label="Resumen de la biblioteca">
-          <div className="stat"><b>{books.length}</b><span>libros</span></div>
-          <div className="stat"><b>{reading.length}</b><span>en curso</span></div>
-          <div className="stat"><b>{finished}</b><span>terminados</span></div>
-        </div>}
+        <p className="lead">
+          {books.length === 0
+            ? 'Tu biblioteca está vacía. Añade un EPUB o un PDF, o escanea un libro de papel, y aparecerá en la estantería.'
+            : lead
+              ? <>Tienes <em>{lead.title}</em> {lead.progress?.page ? <>abierto por la página {lead.progress.page}</> : 'entre manos'}. Desliza los lomos para hojear otro.</>
+              : window.matchMedia?.('(hover: none)').matches
+                ? 'Desliza la fila de lomos y toca la portada para abrir el libro.'
+                : 'Arrastra la fila de lomos o usa las flechas; haz clic en la portada para abrirla.'}
+        </p>
+        {!hidden.has('resumen') && <dl className="stats" aria-label="Resumen de la biblioteca">
+          <div className="stat"><Books size={18} /><dd>{books.length}</dd><dt>{books.length === 1 ? 'libro' : 'libros'}</dt></div>
+          <div className="stat"><BookOpen size={18} /><dd>{reading.length}</dd><dt>en curso</dt></div>
+          <div className="stat"><Check size={18} /><dd>{finished}</dd><dt>{finished === 1 ? 'terminado' : 'terminados'}</dt></div>
+        </dl>}
       </section>
 
       {stale && !filtering && (
