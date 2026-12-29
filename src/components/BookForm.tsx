@@ -60,8 +60,11 @@ export function BookForm({ book, onClose, onDelete, kind: initialKind, preset, o
     setTimeout(() => document.getElementById('finder-q')?.focus(), 350)
   }
   const camInput = useRef<HTMLInputElement>(null)
+  const picInput = useRef<HTMLInputElement>(null)
   const camKind = useRef<PhotoKind>('portada')
   const shoot = (k: PhotoKind) => { camKind.current = k; camInput.current?.click() }
+  // the same photo step, from the gallery or a downloaded image instead of the camera
+  const pick = (k: PhotoKind) => { camKind.current = k; picInput.current?.click() }
   const spinePreview = spineUrl(draft)
   /** several files, a .zip or a CSV dropped on the single-book form go to the bulk import */
   const toBulk = (list: File[]) => { setBulkFiles(list); setKind('lote'); setScan(null) }
@@ -275,19 +278,18 @@ export function BookForm({ book, onClose, onDelete, kind: initialKind, preset, o
           <div className="cover-col">
             <div className="cover-pick-row">
               <div className="cover-pick"><Cover book={previewBook} /></div>
-              {kind === 'fisico' && (
-                <button type="button" className={`spine-pick${spinePreview ? ' has' : ''}`} onClick={() => shoot('lomo')} aria-label={spinePreview ? 'Cambiar foto del lomo' : 'Tomar foto del lomo'} title="Foto del lomo">
-                  {spinePreview ? <img src={spinePreview} alt="Lomo del libro" /> : <span>Lomo</span>}
-                </button>
-              )}
+              <button type="button" className={`spine-pick${spinePreview ? ' has' : ''}`} onClick={() => (kind === 'fisico' ? shoot : pick)('lomo')} aria-label={spinePreview ? 'Cambiar el lomo' : 'Añadir el lomo original'} title="Lomo original">
+                {spinePreview ? <img src={spinePreview} alt="Lomo del libro" /> : <span>Lomo</span>}
+              </button>
             </div>
-            {kind === 'fisico' && (
-              <div className="photo-btns">
-                <button type="button" className="btn small-btn" onClick={() => shoot('portada')}><Camera size={15} /> Foto de portada</button>
-                <button type="button" className="btn small-btn" onClick={() => shoot('lomo')}><Camera size={15} /> {spinePreview ? 'Otra foto del lomo' : 'Foto del lomo'}</button>
-                {spinePreview && <button type="button" className="btn small-btn" onClick={() => set({ spineBlob: undefined, spineRatio: undefined })}>Quitar lomo</button>}
-              </div>
-            )}
+            <div className="photo-btns">
+              {kind === 'fisico' && <button type="button" className="btn small-btn" onClick={() => shoot('portada')}><Camera size={15} /> Foto de portada</button>}
+              {kind === 'fisico' && <button type="button" className="btn small-btn" onClick={() => shoot('lomo')}><Camera size={15} /> {spinePreview ? 'Otra foto del lomo' : 'Foto del lomo'}</button>}
+              <button type="button" className="btn small-btn" onClick={() => pick('lomo')}><Upload size={14} /> {spinePreview ? 'Cambiar imagen del lomo' : 'Subir imagen del lomo'}</button>
+              {spinePreview && <button type="button" className="btn small-btn" onClick={() => set({ spineBlob: undefined, spineRatio: undefined })}>Quitar lomo</button>}
+            </div>
+            <p className="field spine-note"><span className="hint">{spinePreview ? 'El grosor del libro sale de la imagen del lomo.' : 'Sin lomo original, el grosor sale del número de páginas.'}</span></p>
+            <input ref={picInput} className="sr-only-input" type="file" accept="image/*" aria-label="Imagen del libro" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setPhoto({ kind: camKind.current, file: f }); setScan(null) } e.target.value = '' }} />
             <input ref={camInput} className="sr-only-input" type="file" accept="image/*" capture="environment" aria-label="Foto del libro" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setPhoto({ kind: camKind.current, file: f }); setScan(null) } e.target.value = '' }} />
             <div className="cover-actions">
               <button type="button" className="btn small-btn" onClick={() => coverInput.current?.click()}><Upload size={14} /> {hasCover ? 'Cambiar portada' : 'Subir portada'}</button>

@@ -155,6 +155,7 @@ export function bookDims(book: Book, height: number): BookDims {
   const k = height / 190
   const w = Math.round(height * clamp(book.coverRatio ?? 0.67, 0.52, 0.85))
   if (book.spineRatio) return { h: height, w, d: Math.round(clamp(height * book.spineRatio, 9 * k, 84 * k)) }
-  const pages = book.pages ?? 120
-  return { h: height, w, d: Math.round(Math.min(Math.max(pages / 7 + 24, 28), 58) * k) }
+  // thickness follows the page count: a 100-page novella is slim, a 1,000-page tome is a brick
+  const pages = clamp(book.pages ?? 180, 24, 1600)
+  return { h: height, w, d: Math.round(clamp(14 + pages * 0.085, 20, 104) * k) }
 }

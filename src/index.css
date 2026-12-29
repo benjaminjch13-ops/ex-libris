@@ -2103,3 +2103,6 @@ button.grow:hover { background: rgb(var(--fg-rgb) / .04); }
 .shelf-tools .view-switch { flex: none; }
 .shelf-more { display: flex; justify-content: center; margin: 18px 0 8px; }
 .filters-extra { margin-left: auto; display: inline-flex; }
+
+/* spine note under the photo buttons */
+.spine-note { margin-top: 8px; }
